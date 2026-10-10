@@ -1,0 +1,46 @@
+msfad_visdrone/
+│
+├── data/                           ← dataset storage
+│   ├── visdrone/
+│   │   ├── images/
+│   │   │   ├── train/             ← training images
+│   │   │   ├── val/               ← validation images
+│   │   │   └── test/              ← test images
+│   │   └── annotations/
+│   │       ├── train/             ← .txt annotation files
+│   │       ├── val/
+│   │       └── test/
+│   └── README.md                  ← how to download VisDrone
+│
+├── models/                        ← all model code
+│   ├── __init__.py
+│   ├── backbone.py                ← ResNetBackbone class
+│   ├── fpn.py                     ← SimpleFPN class
+│   ├── msqm.py                    ← SingleScaleDecoder + MSQM
+│   ├── fcas.py                    ← CategoryEmbeddings + FCAS
+│   ├── heads.py                   ← BBoxHead
+│   └── msfad.py                   ← full MSFAD model (wires everything)
+│
+├── utils/                         ← helper utilities
+│   ├── __init__.py
+│   ├── dataset.py                 ← VisDrone dataset class
+│   ├── transforms.py              ← image augmentations
+│   ├── loss.py                    ← MSFADLoss class
+│   ├── postprocess.py             ← NMS, box conversion
+│   └── visualize.py               ← draw boxes on image
+│
+├── configs/                       ← experiment settings
+│   └── visdrone.yaml              ← all hyperparameters in one file
+│
+├── weights/                       ← saved model checkpoints
+│   ├── best.pth                   ← best validation mAP
+│   └── last.pth                   ← most recent epoch
+│
+├── results/                       ← output images and logs
+│   ├── images/                    ← inference output images
+│   └── logs/                      ← training loss curves
+│
+├── train.py                       ← run training
+├── evaluate.py                    ← run evaluation / mAP
+├── inference.py                   ← run on single image
+└── requirements.txt               ← dependencies

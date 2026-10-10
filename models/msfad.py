@@ -1,0 +1,55 @@
+from torch import nn
+from torchvision.models.detection.faster_rcnn import FastRCNNPredictor
+from torchvision.models.detection.faster_rcnn import TwoMLPHead
+from models.backbone.resnet50 import load_faster_rcnn
+from models.msqm.msqm import MSQM, SCALES
+from models.rpn.rpn import ThreeScaleRoIPool
+
+
+class MSQMBoxHead(nn.Module):
+    """Replaces torchvision's TwoMLPHead: (R, 3, 256, 7, 7) -> (R, 256)."""
+
+    def __init__(self, msqm):
+        super().__init__()
+        self.msqm = msqm
+        self.last_weights = None              # (R, 3): which scale was trusted, for analysis
+
+    def forward(self, x):
+        # (R, 3, C, 7, 7) -> three token sets (R, 49, C)
+        tokens = {s: x[:, i].flatten(2).transpose(1, 2) for i, s in enumerate(SCALES)}
+        a_opt, w = self.msqm(tokens)
+        self.last_weights = w.detach()
+        return a_opt
+
+
+def build_msfad(cfg, pretrained = True):
+    det = load_faster_rcnn(pretrained=pretrained, min_size=cfg["min_size"], max_size=cfg["max_size"])
+    m = cfg.get("msqm", {})
+    msqm = MSQM(dim=256, num_heads=8, ffn_dim=1024,
+                num_queries=m.get("num_queries", 1),
+                select_mode=m.get("select_mode", "soft"),
+                score=m.get("score", "variance"))
+    det.roi_heads.box_roi_pool = ThreeScaleRoIPool()
+    det.roi_heads.box_head = MSQMBoxHead(msqm)
+    det.roi_heads.box_predictor = FastRCNNPredictor(256, cfg["num_classes"])
+    det.roi_heads.detections_per_img = cfg["detections_per_img"]
+    return det
+
+def build_baseline(cfg, pretrained=True):
+    """COCO-pretrained Faster R-CNN with the last layer swapped for our classes."""
+    det = load_faster_rcnn(pretrained=pretrained, min_size=cfg["min_size"], max_size=cfg["max_size"])
+    in_features = det.roi_heads.box_predictor.cls_score.in_features
+    det.roi_heads.box_predictor = FastRCNNPredictor(in_features, cfg["num_classes"])
+    det.roi_heads.detections_per_img = cfg["detections_per_img"]
+    return det
+
+
+def build_model(cfg, name="baseline", pretrained=True):
+    if name == "msqm":
+        return build_msfad(cfg, pretrained)
+    det = build_baseline(cfg, pretrained)
+    if name == "baseline_randhead":
+        det.roi_heads.box_head = TwoMLPHead(256 * 7 * 7, 1024)   # fresh random fc6/fc7: the fair control
+    elif name != "baseline":
+        raise ValueError(f"unknown model: {name}")
+    return det

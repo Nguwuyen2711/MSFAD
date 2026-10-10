@@ -1,0 +1,27 @@
+# paths (train.py picks the Kaggle one automatically if /kaggle/input exists)
+data_root_local: data/visdrone
+data_root_kaggle: /kaggle/input/datasets/nguyn2711/visdrone-adversecondition-zeroshot/visdrone
+out_dir: outputs
+
+# data
+keep_ids: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+num_classes: 11            # 10 classes + background
+min_size: 800
+max_size: 1333
+detections_per_img: 100    # matches the COCO-style cap in utils/metrics.py
+
+# training
+epochs: 12
+batch_size: 4              # lower to 2 if the GPU runs out of memory
+num_workers: 2
+optimizer: sgd             # sgd | adamw
+lr: 0.005
+momentum: 0.9
+weight_decay: 0.0005
+select_metric: map         # which validation number decides best.pth
+seed: 0
+
+msqm: 
+  num_queries: 1
+  select_mode: soft
+  score: variance

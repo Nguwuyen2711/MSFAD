@@ -39,6 +39,9 @@ def parse_args():
     p.add_argument("--lr", type=float, default=None)
     p.add_argument("--tag", default="", help="free-text label, e.g. values_pos")
     p.add_argument("--no-ckpt", action="store_true", help="skip .pth files (diagnostic runs)")
+    p.add_argument("--backbone", choices=["resnet18", "resnet50"], default=None)
+    p.add_argument("--c4", type=int, default=None)
+    p.add_argument("--c5", type=int, default=None)
     return p.parse_args()
 
 
@@ -96,9 +99,13 @@ def evaluate(model, loader, device, class_names):
 def main():
     args = parse_args()
     cfg = yaml.safe_load(open(args.config))
+    cfg["backbone"] = (
+        args.backbone
+    or cfg.get("backbone", "resnet50")
+    )   
     for cli, key in (("epochs", "epochs"), ("batch_size", "batch_size"), ("min_size", "min_size"),
                      ("max_size", "max_size"), ("workers", "num_workers"), ("out_dir", "out_dir"),
-                     ("seed", "seed"), ("optimizer", "optimizer"), ("lr", "lr")):
+                     ("seed", "seed"), ("optimizer", "optimizer"), ("lr", "lr"), ("c4", "c4"), ("c5", "c5")):
         if getattr(args, cli) is not None:
             cfg[key] = getattr(args, cli)
 

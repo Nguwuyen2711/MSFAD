@@ -8,8 +8,11 @@ from dataset.visdrone_dataset import VISDRONE_NAMES
 from models.msfad import build_model
 from utils.visualization import draw_boxes
 
-WEIGHTS = r".krun\jobs\20261008-042144-bdb8d5\output\krun_outputs\outputs\best.pth"
-IMAGE = r"9999938_00000_d_0000058.jpg"
+#WEIGHTS = r".krun\jobs\20261008-042144-bdb8d5\output\krun_outputs\outputs\best.pth"
+#WEIGHTS = r".krun\jobs\20261003-030514-334f0d\output\krun_outputs\outputs\last.pth"
+#WEIGHTS = r".krun\jobs\20261027-082406-348481\output\krun_outputs\outputs\best.pth"
+WEIGHTS = r"C:\MSFAD\.krun\jobs\20261029-145728-736a0f\output\krun_outputs\outputs\best.pth"
+IMAGE = r"data\visdrone\images\test\0000189_00297_d_0000198.jpg"
 CONF = 0.3
 
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")

@@ -25,3 +25,5 @@ msqm:
   num_queries: 1
   select_mode: soft
   score: variance
+
+backbone: resnet50

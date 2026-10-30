@@ -1,7 +1,12 @@
 from torch import nn
 from torchvision.models.detection.faster_rcnn import FastRCNNPredictor
 from torchvision.models.detection.faster_rcnn import TwoMLPHead
-from models.backbone.resnet50 import load_faster_rcnn
+from models.backbone.resnet50 import (
+    load_faster_rcnn as load_resnet50
+)
+from models.backbone.resnet18 import (
+    load_faster_rcnn as load_resnet18
+)
 from models.msqm.msqm import MSQM, SCALES
 from models.rpn.rpn import ThreeScaleRoIPool
 
@@ -22,27 +27,71 @@ class MSQMBoxHead(nn.Module):
         return a_opt
 
 
-def build_msfad(cfg, pretrained = True):
-    det = load_faster_rcnn(pretrained=pretrained, min_size=cfg["min_size"], max_size=cfg["max_size"])
+# def build_msfad(cfg, pretrained = True):
+#     det = load_faster_rcnn(pretrained=pretrained, min_size=cfg["min_size"], max_size=cfg["max_size"])
+#     det = load_detector(cfg, pretrained)
+#     m = cfg.get("msqm", {})
+#     c4=cfg.get("c4")
+#     c5=cfg.get("c5")
+#     msqm = MSQM(dim=256, num_heads=8, ffn_dim=1024,
+#                 num_queries=m.get("num_queries", 1),
+#                 select_mode=m.get("select_mode", "soft"),
+#                 score=m.get("score", "variance"))
+#     det.roi_heads.box_roi_pool = ThreeScaleRoIPool()
+#     det.roi_heads.box_head = MSQMBoxHead(msqm)
+#     det.roi_heads.box_predictor = FastRCNNPredictor(256, cfg["num_classes"])
+#     det.roi_heads.detections_per_img = cfg["detections_per_img"]
+#     return det
+
+# def build_baseline(cfg, pretrained=True):
+#     """COCO-pretrained Faster R-CNN with the last layer swapped for our classes."""
+#     #det = load_faster_rcnn(pretrained=pretrained, min_size=cfg["min_size"], max_size=cfg["max_size"], c4=cfg.get("c4"), c5=cfg.get("c5"), blocks=cfg.get("blocks", (6, 3)))
+#     det = load_faster_rcnn(
+#     pretrained=pretrained,
+#         min_size=cfg["min_size"],
+#         max_size=cfg["max_size"],
+#         backbone=cfg.get("backbone", "resnet50"),
+#         c4=cfg.get("c4"),
+#         c5=cfg.get("c5"),
+#         blocks=cfg.get("blocks", (6, 3)),
+#     )
+#     det = load_detector(cfg, pretrained)
+#     in_features = det.roi_heads.box_predictor.cls_score.in_features
+#     det.roi_heads.box_predictor = FastRCNNPredictor(in_features, cfg["num_classes"])
+#     det.roi_heads.detections_per_img = cfg["detections_per_img"]
+    
+#     return det
+def build_msfad(cfg, pretrained=True):
+    det = load_detector(cfg, pretrained)
     m = cfg.get("msqm", {})
-    msqm = MSQM(dim=256, num_heads=8, ffn_dim=1024,
-                num_queries=m.get("num_queries", 1),
-                select_mode=m.get("select_mode", "soft"),
-                score=m.get("score", "variance"))
+
+    msqm = MSQM(
+        dim=256,
+        num_heads=8,
+        ffn_dim=1024,
+        num_queries=m.get("num_queries", 1),
+        select_mode=m.get("select_mode", "soft"),
+        score=m.get("score", "variance"),
+    )
+
     det.roi_heads.box_roi_pool = ThreeScaleRoIPool()
     det.roi_heads.box_head = MSQMBoxHead(msqm)
-    det.roi_heads.box_predictor = FastRCNNPredictor(256, cfg["num_classes"])
+    det.roi_heads.box_predictor = FastRCNNPredictor(
+        256, cfg["num_classes"]
+    )
     det.roi_heads.detections_per_img = cfg["detections_per_img"]
     return det
+
 
 def build_baseline(cfg, pretrained=True):
-    """COCO-pretrained Faster R-CNN with the last layer swapped for our classes."""
-    det = load_faster_rcnn(pretrained=pretrained, min_size=cfg["min_size"], max_size=cfg["max_size"])
+    det = load_detector(cfg, pretrained)
+
     in_features = det.roi_heads.box_predictor.cls_score.in_features
-    det.roi_heads.box_predictor = FastRCNNPredictor(in_features, cfg["num_classes"])
+    det.roi_heads.box_predictor = FastRCNNPredictor(
+        in_features, cfg["num_classes"]
+    )
     det.roi_heads.detections_per_img = cfg["detections_per_img"]
     return det
-
 
 def build_model(cfg, name="baseline", pretrained=True):
     if name == "msqm":
@@ -53,3 +102,24 @@ def build_model(cfg, name="baseline", pretrained=True):
     elif name != "baseline":
         raise ValueError(f"unknown model: {name}")
     return det
+
+def load_detector(cfg, pretrained=True):
+    backbone_name = cfg.get("backbone", "resnet50")
+
+    loaders = {
+        "resnet50": load_resnet50,
+        "resnet18": load_resnet18,
+    }
+    if backbone_name not in loaders:
+        raise ValueError(
+            f"Unknown backbone: {backbone_name}"
+        )
+
+    return loaders[backbone_name](
+        pretrained=pretrained,
+        min_size=cfg["min_size"],
+        max_size=cfg["max_size"],
+    )
+        
+    
+

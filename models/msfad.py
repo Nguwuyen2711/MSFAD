@@ -106,20 +106,35 @@ def build_model(cfg, name="baseline", pretrained=True):
 def load_detector(cfg, pretrained=True):
     backbone_name = cfg.get("backbone", "resnet50")
 
-    loaders = {
+    kwargs = {
+        "pretrained": pretrained,
         "resnet50": load_resnet50,
         "resnet18": load_resnet18,
     }
-    if backbone_name not in loaders:
-        raise ValueError(
-            f"Unknown backbone: {backbone_name}"
-        )
+    # if backbone_name not in loaders:
+    #     raise ValueError(
+    #         f"Unknown backbone: {backbone_name}"
+    #     )
 
-    return loaders[backbone_name](
-        pretrained=pretrained,
-        min_size=cfg["min_size"],
-        max_size=cfg["max_size"],
-    )
-        
-    
+    # return loaders[backbone_name](
+    #     pretrained=pretrained,
+    #     min_size=cfg["min_size"],
+    #     max_size=cfg["max_size"],
+    # )
+
+    if backbone_name == "resnet50":
+        return load_resnet50(
+            pretrained=pretrained,
+            min_size=cfg["min_size"],
+            max_size=cfg["max_size"],
+            c4=cfg.get("c4"),
+            c5=cfg.get("c5"),
+            blocks=cfg.get("blocks", (6,3)),
+        ) 
+    if backbone_name == "resnet18":
+        if cfg.get("c4") is not None or cfg.get("c5") is not None:
+            raise ValueError("C4/C5 narrowing requires resnet50")
+        return load_resnet18(pretrained=pretrained, min_size=cfg["min_size"], max_size=cfg["max_size"],)
+
+    raise ValueError(f"Unknown backbone: {backbone_name}")
 

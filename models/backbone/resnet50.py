@@ -25,7 +25,7 @@ def build_narrow_backbone(c4=512, c5=1024, blocks=(6, 3), pretrained=True):
     body.layer3 = body._make_layer(Bottleneck, c4 // 4, blocks[0], stride=2) #c4 
     body.layer4 = body._make_layer(Bottleneck, c5 // 4, blocks[1], stride=2) #c5
     if pretrained: #copy only tensors whose shapes still fit\
-        src = resnet50(weights=ResNet50_Weights.IMAGE1K_V1).state_dict()
+        src = resnet50(weights=ResNet50_Weights.IMAGENET1K_V1).state_dict()
         mine = body.state_dict()
         ok = {k: v for k,v in src.items() 
               if k in mine and mine[k].shape == v.shape}
@@ -34,8 +34,8 @@ def build_narrow_backbone(c4=512, c5=1024, blocks=(6, 3), pretrained=True):
 
     for n, p in body.named_parameters():
         if not n.startswith(("layer2", "layer3", "layer4")):
-            p.requires_grad(False)
-    return BackboneWithFPN(body, {"layer1:" "0", "layer3:", "2", "layer4:" "3"}, [256, 512, c4, c5], 256, extra_blocks=LastLevelMaxPool())
+            p.requires_grad_(False)
+    return BackboneWithFPN(body, {"layer1": "0", "layer2": "1", "layer3": "2", "layer4": "3"}, [256, 512, c4, c5], 256, extra_blocks=LastLevelMaxPool())
 
 
 class ResNet50FPN(nn.Module):

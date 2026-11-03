@@ -14,6 +14,7 @@ from models.msfad import build_model
 #     HAVE_SV = False
 
 WEIGHTS = r".krun\jobs\20261027-082406-348481\output\krun_outputs\outputs\best.pth"
+#WEIGHTS = r"C:\MSFAD\.krun\jobs\20261103-061555-93c66c\output\krun_outputs\outputs\best.pth"
 VIDEO = "people2.mp4"
 CONF = 0.3          # YOLO's conf=0.55 is not comparable: these scores come from a different classifier
 TRACK = True        # needs: pip install supervision (falls back to detection only)
@@ -30,6 +31,10 @@ PALETTE = [(75, 25, 230), (75, 180, 60), (25, 225, 255), (200, 130, 0), (48, 130
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 ckpt = torch.load(WEIGHTS, map_location=device, weights_only=False)
 cfg = ckpt["cfg"]
+# cfg["backbone"] = "resnet50"
+# cfg["c4"] = 512
+# cfg["c5"] = 1024
+# cfg["blocks"] = [6, 3]
 model = build_model(cfg, cfg.get("model", "baseline"), pretrained=False)
 model.load_state_dict(ckpt["model"])
 model.to(device).eval()

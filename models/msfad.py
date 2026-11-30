@@ -8,6 +8,8 @@ from models.backbone.resnet18 import (
     load_faster_rcnn as load_resnet18
 )
 from models.msqm.msqm import MSQM, SCALES
+from models.fcas.fcas import FCASPredictor
+from models.heads.msfad_roi_heads import MSFADRoIHeads
 from models.rpn.rpn import ThreeScaleRoIPool
 
 
@@ -61,7 +63,7 @@ class MSQMBoxHead(nn.Module):
 #     det.roi_heads.detections_per_img = cfg["detections_per_img"]
     
 #     return det
-def build_msfad(cfg, pretrained=True):
+def build_msqm(cfg, pretrained=True):
     det = load_detector(cfg, pretrained)
     m = cfg.get("msqm", {})
 
@@ -83,6 +85,25 @@ def build_msfad(cfg, pretrained=True):
     return det
 
 
+def build_msfad(cfg, pretrained=True):
+    det = build_msqm(cfg, pretrained)
+    roi = det.roi_heads
+    det.roi_heads = MSFADRoIHeads(
+        roi.box_roi_pool,
+        roi.box_head,
+        FCASPredictor(256, cfg["num_classes"]),
+        roi.proposal_matcher.high_threshold,
+        roi.proposal_matcher.low_threshold,
+        roi.fg_bg_sampler.batch_size_per_image,
+        roi.fg_bg_sampler.positive_fraction,
+        roi.box_coder.weights,
+        roi.score_thresh,
+        roi.nms_thresh,
+        roi.detections_per_img,
+    )
+    return det
+
+
 def build_baseline(cfg, pretrained=True):
     det = load_detector(cfg, pretrained)
 
@@ -95,6 +116,8 @@ def build_baseline(cfg, pretrained=True):
 
 def build_model(cfg, name="baseline", pretrained=True):
     if name == "msqm":
+        return build_msqm(cfg, pretrained)
+    if name == "msfad":
         return build_msfad(cfg, pretrained)
     det = build_baseline(cfg, pretrained)
     if name == "baseline_randhead":

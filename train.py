@@ -15,6 +15,7 @@ from dataset.visdrone_dataset import VisDroneDataset, collate_fn
 #from models.backbone.resnet50 import load_faster_rcnn
 from utils.metrics import DetectionEvaluator, format_results
 from models.msfad import build_model
+from models.fcas.clip_encoder import encode_categories
 warnings.filterwarnings("ignore", message="Encountered more than 100 detections")
 
 
@@ -30,7 +31,7 @@ def parse_args():
     p.add_argument("--workers", type=int, default=None)
     p.add_argument("--max-images", type=int, default=None, help="use only N images (smoke test)")
     p.add_argument("--count-only", action="store_true", help="print dataset sizes and exit")
-    p.add_argument("--model", default="baseline", choices=["baseline", "baseline_randhead", "msqm"])
+    p.add_argument("--model", default="baseline", choices=["baseline", "baseline_randhead", "msqm", "msfad"])
     p.add_argument("--seed", type=int, default=None)
     p.add_argument("--num-queries", type=int, default=None)
     p.add_argument("--select-mode", choices=["soft", "hard"], default=None)
@@ -144,7 +145,13 @@ def main():
     print(f"device={device} amp={use_amp} torch={torch.__version__}")
     print(f"data_root={data_root} | train={len(train_ds)} val={len(val_ds)} images | out={out_dir}")
 
-    model = build_model(cfg, args.model).to(device)
+    model = build_model(cfg, args.model)
+    if args.model == "msfad":
+        if len(train_ds.class_names) != cfg["num_classes"]:
+            raise ValueError("num_classes must include background and match keep_ids")
+        embeddings = encode_categories(train_ds.class_names)
+        model.roi_heads.box_predictor.text_embeddings.copy_(embeddings)
+    model.to(device)
     n_train = sum(p.numel() for p in model.parameters() if p.requires_grad)
     print(f"model={args.model} | trainable params={n_train:,}")
 

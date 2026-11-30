@@ -24,7 +24,7 @@ def build_narrow_backbone(c4=512, c5=1024, blocks=(6, 3), pretrained=True):
     body.inplanes = 512
     body.layer3 = body._make_layer(Bottleneck, c4 // 4, blocks[0], stride=2) #c4 
     body.layer4 = body._make_layer(Bottleneck, c5 // 4, blocks[1], stride=2) #c5
-    if pretrained: #copy only tensors whose shapes still fit\
+    if pretrained: #copy only tensors whose shapes still fit
         src = resnet50(weights=ResNet50_Weights.IMAGENET1K_V1).state_dict()
         mine = body.state_dict()
         ok = {k: v for k,v in src.items() 

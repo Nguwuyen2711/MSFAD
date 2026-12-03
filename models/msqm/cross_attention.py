@@ -22,7 +22,7 @@ class DecoderBlock(nn.Module):
 
     def forward(self, queries, tokens, pos):
         """
-        queries: (R, N, d)   learned query identities (DETR's 'query_pos'): they steer attention only
+        queries: (R, N, d)   learned query identities (DETR's 'query_pos'): they 'steer' attention only
         tokens:  (R, 49, d)  the 7x7 patch of one scale
         pos:     (1, 49, d)  fixed 2D positional encoding
         returns: (R, N, d)   built entirely from image content

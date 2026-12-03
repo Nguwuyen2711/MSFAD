@@ -1,6 +1,6 @@
 from torch import nn
 from torchvision.models.detection.faster_rcnn import FasterRCNN_ResNet50_FPN_Weights
-from torchvision.models.detection.backbone_utils import BackboneWithFPN
+from torchvision.models.detection.backbone_utils import BackboneWithFPN, resnet_fpn_backbone
 from torchvision.ops.feature_pyramid_network import LastLevelMaxPool
 from torchvision.models.detection.faster_rcnn import FasterRCNN_ResNet50_FPN_Weights
 from torchvision.models.resnet import ResNet, Bottleneck
@@ -9,10 +9,17 @@ from torchvision.models import resnet50, ResNet50_Weights
 from torchvision.models.detection import FasterRCNN, fasterrcnn_resnet50_fpn
 
 
-def load_faster_rcnn(pretrained=True, min_size=800, max_size=1333, c4=None, c5=None, blocks=(6, 3)):
+def load_faster_rcnn(pretrained=True, min_size=800, max_size=1333, c4=None, c5=None, blocks=(6, 3),
+                     imagenet_only=False):
     """torchvision Faster R-CNN (ResNet-50 + FPN), COCO-pretrained.
     Downloads about 160 MB of weights on first use (needs internet)."""
     if c4 is None and c5 is None:
+        if imagenet_only:
+            weights = ResNet50_Weights.IMAGENET1K_V1 if pretrained else None
+            backbone = resnet_fpn_backbone(
+                backbone_name="resnet50", weights=weights, trainable_layers=3 if pretrained else 5,
+            )
+            return FasterRCNN(backbone, num_classes=91, min_size=min_size, max_size=max_size)
         weights = FasterRCNN_ResNet50_FPN_Weights.COCO_V1 if pretrained else None
         return fasterrcnn_resnet50_fpn(weights=weights, min_size=min_size, max_size=max_size)
     backbone = build_narrow_backbone(c4 or 1024, c5 or 2048, blocks, pretrained)

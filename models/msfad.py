@@ -10,7 +10,7 @@ from models.backbone.resnet18 import (
 from models.msqm.msqm import MSQM, SCALES
 from models.fcas.fcas import FCASPredictor
 from models.heads.msfad_roi_heads import MSFADRoIHeads
-from models.rpn.rpn import ThreeScaleRoIPool
+from models.rpn.rpn import IgnoreRegionRPN, ThreeScaleRoIPool
 
 
 class MSQMBoxHead(nn.Module):
@@ -87,11 +87,20 @@ def build_msqm(cfg, pretrained=True):
 
 def build_msfad(cfg, pretrained=True):
     det = build_msqm(cfg, pretrained)
+    zero_shot = bool(cfg.get("holdout_ids"))
+    if zero_shot:
+        rpn = det.rpn
+        det.rpn = IgnoreRegionRPN(
+            rpn.anchor_generator, rpn.head,
+            rpn.proposal_matcher.high_threshold, rpn.proposal_matcher.low_threshold,
+            rpn.fg_bg_sampler.batch_size_per_image, rpn.fg_bg_sampler.positive_fraction,
+            rpn._pre_nms_top_n, rpn._post_nms_top_n, rpn.nms_thresh, rpn.score_thresh,
+        )
     roi = det.roi_heads
     det.roi_heads = MSFADRoIHeads(
         roi.box_roi_pool,
         roi.box_head,
-        FCASPredictor(256, cfg["num_classes"]),
+        FCASPredictor(256, cfg["num_classes"], class_agnostic=zero_shot),
         roi.proposal_matcher.high_threshold,
         roi.proposal_matcher.low_threshold,
         roi.fg_bg_sampler.batch_size_per_image,
@@ -153,6 +162,7 @@ def load_detector(cfg, pretrained=True):
             c4=cfg.get("c4"),
             c5=cfg.get("c5"),
             blocks=cfg.get("blocks", (6,3)),
+            imagenet_only=bool(cfg.get("holdout_ids")),
         ) 
     if backbone_name == "resnet18":
         if cfg.get("c4") is not None or cfg.get("c5") is not None:

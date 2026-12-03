@@ -2,6 +2,27 @@ import torch
 import math
 from torch import nn
 from torchvision.ops import roi_align
+from torchvision.models.detection.rpn import RegionProposalNetwork
+
+from models.ignore_regions import ignore_background
+
+
+class IgnoreRegionRPN(RegionProposalNetwork):
+    """Train objectness and box offsets using seen objects only."""
+
+    def assign_targets_to_anchors(self, anchors, targets):
+        seen_targets = [
+            {"boxes": target["boxes"][target["labels"] > 0]} for target in targets
+        ]
+        labels, matches = super().assign_targets_to_anchors(anchors, seen_targets)
+        for label, anchor, target in zip(labels, anchors, targets):
+            ignore_background(label, anchor, target["boxes"][target["labels"] < 0])
+        return labels, matches
+
+    def compute_loss(self, objectness, pred_bbox_deltas, labels, regression_targets):
+        if not torch.cat(labels).ge(0).any():
+            return objectness.sum() * 0, pred_bbox_deltas.sum() * 0
+        return super().compute_loss(objectness, pred_bbox_deltas, labels, regression_targets)
 
 class RPNProposals(nn.Module):
     """The scout. Wraps torchvision's RPN.

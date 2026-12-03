@@ -92,8 +92,9 @@ class DetectionEvaluator:
         r = self.metric.compute()
         out = {k: float(r[k]) for k in
                ("map", "map_50", "map_75", "map_small", "map_medium", "map_large")}
-        out["per_class"] = {self.class_names[c]: v
-                            for c, v in zip(r["classes"].tolist(), r["map_per_class"].tolist())}
+        classes = r["classes"].reshape(-1).tolist()
+        class_ap = r["map_per_class"].reshape(-1).tolist()
+        out["per_class"] = {self.class_names[c]: v for c, v in zip(classes, class_ap)}
         if self.pr is not None:
             out["pr"] = self.pr.compute()
         return out

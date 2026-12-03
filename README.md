@@ -18,3 +18,22 @@ the paper's summed loss to batches with varying numbers of positive proposals.
 KL and cross entropy are averaged over sampled proposals, including background.
 The regression terms use weight 0.7 and the classification terms use weight
 0.5. The training objective also includes the Faster R-CNN proposal losses.
+
+## Zero-shot VisDrone evaluation
+
+Use `--holdout-ids` with `--model msfad` to train with a shared box regressor.
+For example, hold out bicycle (3) and bus (9):
+
+```powershell
+python train.py --model msfad --holdout-ids 3 9 --out-dir outputs/msfad_zero_shot
+python test.py --weights outputs/msfad_zero_shot/best.pth --split val --zero-shot
+python boxed.py --weights outputs/msfad_zero_shot/best.pth --image test1.jpg --prompts "a bicycle" "a bus"
+```
+
+The RPN and RoI head exclude held-out objects from positive matching and
+ignore background candidates substantially covered by a held-out box. The
+ResNet backbone uses ImageNet initialization and the detection layers start
+without COCO detection weights. Training selects checkpoints using seen-class
+validation mAP. Zero-shot evaluation adds the held-out prompts, runs seen
+and unseen classes together, and reports AP for each group separately. Use
+`--prompt "3=a bicycle"` on `test.py` to override a category's default wording.

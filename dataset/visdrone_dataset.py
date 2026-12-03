@@ -21,12 +21,13 @@ IMG_EXTS = {".jpg", ".jpeg", ".png"}
 
 
 class VisDroneDataset(Dataset):
-    def __init__(self, root, split, keep_ids=None, train=False, max_images=None):
+    def __init__(self, root, split, keep_ids=None, train=False, max_images=None, ignore_ids=()):
         root = Path(root)
         self.img_dir = root / "images" / split
         self.ann_dir = root / "annotations" / split
         #example:MSFAD/images/val
         self.train = train
+        self.ignore_ids = set(ignore_ids)
 
         keep_ids = sorted(keep_ids or VISDRONE_NAMES)
         # keep id of used object classes 
@@ -73,10 +74,10 @@ class VisDroneDataset(Dataset):
                     continue #stop processing and move to the next line
                 x, y, w, h = map(float, parts[:4]) #get the bounding box value
                 cat = int(parts[5]) #get category; parts[5] is the category, example: car
-                if cat not in self.id_map:      # drops class 0, 11, and any unused class
+                if cat not in self.id_map and cat not in self.ignore_ids:
                     continue
                 boxes.append([x, y, w, h]) #store the box value
-                labels.append(self.id_map[cat]) #store the category
+                labels.append(self.id_map.get(cat, -1))
         boxes = torch.tensor(boxes, dtype=torch.float32).reshape(-1, 4)# -1, 4 actually means (?, 4), if there are 12 numbers -> (3, 4)
         labels = torch.tensor(labels, dtype=torch.int64)
         return boxes, labels

@@ -32,6 +32,8 @@ def parse_args():
     p.add_argument("--max-images", type=int, default=None, help="use only N images (smoke test)")
     p.add_argument("--count-only", action="store_true", help="print dataset sizes and exit")
     p.add_argument("--model", default="baseline", choices=["baseline", "baseline_randhead", "msqm", "msfad"])
+    p.add_argument("--holdout-ids", type=int, nargs="+",
+                   help="VisDrone category IDs excluded from MSFAD detector training")
     p.add_argument("--seed", type=int, default=None)
     p.add_argument("--num-queries", type=int, default=None)
     p.add_argument("--select-mode", choices=["soft", "hard"], default=None)
@@ -111,6 +113,14 @@ def main():
             cfg[key] = getattr(args, cli)
 
     cfg["model"] = args.model          # stored in the checkpoint, so test.py can rebuild it
+    holdout = sorted(set(args.holdout_ids or cfg.get("holdout_ids", [])))
+    if holdout:
+        if args.model != "msfad" or not set(holdout) < set(cfg["keep_ids"]):
+            raise ValueError("holdout IDs must be a proper subset of keep_ids and require --model msfad")
+        cfg["holdout_ids"] = holdout
+        cfg["keep_ids"] = sorted(set(cfg["keep_ids"]) - set(holdout))
+        cfg["num_classes"] = len(cfg["keep_ids"]) + 1
+        print(f"Zero-shot split: seen IDs {cfg['keep_ids']}, held-out IDs {holdout}")
     cfg.setdefault("msqm", {})
     for flag in ("num_queries", "select_mode", "score"):
         if getattr(args, flag) is not None:
@@ -130,7 +140,8 @@ def main():
     use_amp = device.type == "cuda"
     out_dir = Path(cfg["out_dir"]); out_dir.mkdir(parents=True, exist_ok=True)
 
-    train_ds = VisDroneDataset(data_root, "train", cfg["keep_ids"], train=True, max_images=args.max_images)
+    train_ds = VisDroneDataset(data_root, "train", cfg["keep_ids"], train=True,
+                               max_images=args.max_images, ignore_ids=holdout)
     val_ds = VisDroneDataset(data_root, "val", cfg["keep_ids"], train=False, max_images=args.max_images)
     if args.count_only:
         for name, ds in (("train", train_ds), ("val", val_ds)):
